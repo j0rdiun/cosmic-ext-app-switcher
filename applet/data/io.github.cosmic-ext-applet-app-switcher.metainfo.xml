@@ -44,6 +44,11 @@
     <!-- The newest entry here is the version the COSMIC Store displays. Keep it in sync
          with [workspace.package] version in Cargo.toml and the git tag; the release
          workflow refuses to publish when they disagree. -->
+    <release version="0.1.8" date="2026-12-06">
+      <description>
+        <p>New optional three-finger swipe gesture: swipe up on the touchpad to open the workspace overview, swipe down to close it. Turn it on from the applet's "Three-finger swipe" toggle or with make enable-gestures. It needs your user in the input group.</p>
+      </description>
+    </release>
     <release version="0.1.7" date="2026-11-15">
       <description>
         <p>New "Hide window title" option in the applet drops the title line under the icons, and the overlay shrinks to match.</p>
