@@ -44,7 +44,7 @@
     <!-- The newest entry here is the version the COSMIC Store displays. Keep it in sync
          with [workspace.package] version in Cargo.toml and the git tag; the release
          workflow refuses to publish when they disagree. -->
-    <release version="0.1.8" date="2026-12-01">
+    <release version="0.1.8" date="2026-12-06">
       <description>
         <p>New optional three-finger swipe gesture: swipe up on the touchpad to open the workspace overview, swipe down to close it. Turn it on from the applet's "Three-finger swipe" toggle or with make enable-gestures. It needs your user in the input group.</p>
       </description>
