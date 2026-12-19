@@ -37,7 +37,7 @@ make install                 # builds + installs to ~/.local/bin/ + enables shor
 
 - Bind `zcosmic_toplevel_info_v1` at **version 1** — v2 never emits `Toplevel` events
 - Layer surface requires explicit pixel size: `size: Some((Some(w), Some(h)))` — `None` produces a 1×1 surface
-- `super_held` must initialize to `false` — `true` causes immediate activation on the first modifier event
+- On focus the overlay gets two `ModifiersChanged` events: libcosmic's guess from the pressed keys (can say nothing is held while Super is down), then the compositor's real state. Never activate on the first; if the second shows none of Super, Alt or Ctrl, the release came before focus (quick tap, busy CPU), so activate. See `switch_released` in `src/app.rs`
 - cosmic-comp intercepts all Super+key combos before our exclusive surface sees them — Tab keypresses never arrive via keyboard events; IPC socket is the only cycling mechanism
 - Use `cosmic::iced::Subscription`, `cosmic::iced::futures`, `cosmic::iced::stream` — not `iced_futures` directly
 - Socket subscription sender type: `cosmic::iced::futures::channel::mpsc::Sender<Message>`
