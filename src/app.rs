@@ -5,7 +5,7 @@ use cosmic::{
     iced::{
         self,
         event,
-        keyboard::{self, key::Named},
+        keyboard::{self, key::Named, Modifiers},
         window::Id as WindowId,
         Event, Subscription,
     },
@@ -23,8 +23,7 @@ pub struct AppSwitcher {
     pub toplevels: Vec<ToplevelEntry>,
     pub selected:  usize,
     cmd_tx:        mpsc::SyncSender<ActivateCommand>,
-    super_held:    bool,
-    alt_held:      bool,
+    modifiers:     Option<Modifiers>,  // None until the first event after gaining focus
     surface_id:    WindowId,
     pub theme:     ThemeValues,
     pub hide_title: bool,
@@ -38,6 +37,20 @@ pub enum Message {
     Activate,
     Cancel,
     KeyEvent(keyboard::Event),
+}
+
+/// Whether a modifiers update means the switcher's modifier (Super, Alt or Ctrl) was let go.
+///
+/// On focus, libcosmic first sends modifiers guessed from the pressed keys, which can say
+/// nothing is held while Super is down, so the first update never counts. The compositor's
+/// real state always follows. If that shows none of them held, the release happened before
+/// the overlay got focus (a quick tap, or a slow start on a busy CPU).
+fn switch_released(prev: Option<Modifiers>, now: Modifiers) -> bool {
+    prev.is_some_and(|prev| {
+        (prev.logo() && !now.logo())
+            || (prev.alt() && !now.alt())
+            || !(now.logo() || now.alt() || now.control())
+    })
 }
 
 impl Application for AppSwitcher {
@@ -73,7 +86,7 @@ impl Application for AppSwitcher {
         });
 
         (
-            AppSwitcher { core, toplevels, selected, cmd_tx, super_held: false, alt_held: false, surface_id, theme, hide_title },
+            AppSwitcher { core, toplevels, selected, cmd_tx, modifiers: None, surface_id, theme, hide_title },
             layer_task,
         )
     }
@@ -124,11 +137,7 @@ impl Application for AppSwitcher {
                     _ => {}
                 },
                 keyboard::Event::ModifiersChanged(mods) => {
-                    let activate = (self.super_held && !mods.logo())
-                        || (self.alt_held && !mods.alt());
-                    self.super_held = mods.logo();
-                    self.alt_held = mods.alt();
-                    if activate {
+                    if switch_released(self.modifiers.replace(mods), mods) {
                         return self.update(Message::Activate);
                     }
                 }
@@ -197,4 +206,37 @@ pub fn run(
     let settings = Settings::default().no_main_window(true);
     cosmic::app::run::<AppSwitcher>(settings, (toplevels, reverse, cmd_tx, theme, hide_title))
         .map_err(|e| anyhow::anyhow!("{e:?}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{switch_released, Modifiers};
+
+    const NONE: Modifiers = Modifiers::empty();
+
+    #[test]
+    fn first_update_never_activates() {
+        assert!(!switch_released(None, NONE));
+        assert!(!switch_released(None, Modifiers::LOGO));
+    }
+
+    #[test]
+    fn holding_keeps_the_overlay_open() {
+        assert!(!switch_released(Some(NONE), Modifiers::LOGO));
+        assert!(!switch_released(Some(NONE), Modifiers::ALT));
+        assert!(!switch_released(Some(NONE), Modifiers::CTRL));
+        assert!(!switch_released(Some(Modifiers::LOGO), Modifiers::LOGO | Modifiers::SHIFT));
+    }
+
+    #[test]
+    fn release_activates() {
+        assert!(switch_released(Some(Modifiers::LOGO), NONE));
+        assert!(switch_released(Some(Modifiers::ALT), NONE));
+        assert!(switch_released(Some(Modifiers::CTRL), NONE));
+    }
+
+    #[test]
+    fn release_before_focus_activates() {
+        assert!(switch_released(Some(NONE), NONE));
+    }
 }
